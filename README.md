@@ -1,32 +1,28 @@
 # Permata Zamrud — Game 2D Run-and-Gun
 
-Chapter 1: **Pinggir Hutan** (playable penuh). Rencana 3 chapter:
-1. Pinggir Hutan — rebut jalan menuju gerbang kuil, lawan Penjaga Gerbang.
-2. Dalam Kuil — jebakan kapak/panah/duri (menyusul).
-3. Ruang Permata — lawan Raja Tengkorak, rebut Permata Zamrud (menyusul).
+Hero **blocky original** (badan/kepala/tangan/kaki balok, tentara bawa senapan + pedang;
+bukan aset/logo game lain) merebut kembali Permata Zamrud. Dua chapter playable:
+
+1. **Pinggir Hutan** — kuil hutan, Skeleton Warrior, bos Penjaga Gerbang Kuil.
+2. **Piramida Mesir** — pasir, piramida, pilar hieroglif, obor, puzzle kunci + pintu batu,
+   tombol injak + gerbang berwaktu, parkour di atas duri/tombak, tanjakan dengan
+   batu besar bergelinding, bos **Raja Boneka** (monster boneka bermahkota, mata kancing).
+
+Chapter 3 (Ruang Permata) menyusul.
 
 ## Cara main
-- **HP (sentuh):** tombol ◀ ▶ di kiri bawah, ⬆ lompat dan 🔥 tembak di kanan bawah. Main landscape.
-- **Keyboard:** panah kiri/kanan gerak, panah atas / Spasi lompat, X tembak, Enter mulai.
-- Kumpulkan koin (+10) dan Permata Zamrud (+250, +25 HP). Skeleton Warrior mendekat dan menyerang dari dekat.
-- Di akhir level ada bos mini **Penjaga Gerbang Kuil** (Skeleton besar, HP bar di atas). Kalahkan dia untuk menang.
-- HP habis = kehilangan 1 nyawa (total 3). Nyawa habis = kalah. Ketuk layar untuk restart.
+- Menu: ketuk kartu Chapter 1 / Chapter 2 (keyboard: 1 / 2). Menang Chapter 1 → ketuk untuk lanjut Chapter 2.
+- **HP (sentuh):** ◀ ▶ gerak, ⬆ lompat, ⚔ pedang melee, 🔥 tembak. Main landscape.
+- **Keyboard:** panah gerak/lompat, X tembak, C pedang, Enter mulai.
+- Variasi monster: Skeleton jalan, Skeleton cepat kecil, Skeleton pemanah (panah jarak jauh),
+  kelelawar terbang, mumi blocky (tahan banting), kalajengking cepat.
+- Koin +10, Permata Zamrud +250 dan +25 HP. HP habis = kehilangan 1 nyawa (total 3).
 
 ## Struktur
-- `game/` — game HTML5 canvas (index.html + assets.js, aset tertanam sebagai base64). Bisa dimainkan di browser: buka lewat server lokal, mis. `python3 -m http.server` di folder `game/`.
-- `android/` — wrapper WebView Kotlin minimal (package `com.mrunited.permatazamrud`, landscape, fullscreen, tanpa AndroidX). Game disalin ke `android/app/src/main/assets/`.
-- `.github/workflows/build.yml` — GitHub Actions build APK debug yang bisa langsung diinstal, artifact **PermataZamrud-chapter1-apk**.
+- `game/` — game HTML5 canvas (index.html + assets-*.js, aset tertanam base64).
+  Hero blocky, environment Mesir, mumi/kalajengking/kelelawar, dan Raja Boneka
+  digambar prosedural di canvas (original, tanpa aset eksternal).
+- `android/` — wrapper WebView Kotlin minimal (package `com.mrunited.permatazamrud`).
+- `.github/workflows/build.yml` — Actions build APK debug, artifact **PermataZamrud-chapter1-apk**.
 
-## Langkah berikutnya (user)
-1. Buat repo kosong baru di GitHub (mis. nama `permata-zamrud`), jangan centang README.
-2. Beri akses repo itu ke aplikasi Muse (GitHub → Settings → Applications / install app, pilih repo tersebut).
-3. Bilang ke asisten "repo game sudah siap" — asisten yang push semua file ini, Actions otomatis build APK-nya.
-4. Download artifact **PermataZamrud-chapter1-apk** dari tab Actions, instal di HP.
-
-## Catatan aset hero
-`hero.zip` asli dari itch.io gagal diunduh (terblokir quarantine itch, yang terunduh halaman HTML).
-Sementara frame hero di-crop dari lembar sprite preview resmi pack-nya
-(`military-hero-shot.png`, latar putih dijadikan transparan). Kalau nanti zip aslinya bisa
-diunduh, sprite bisa diganti yang resolusi penuh tanpa mengubah kode.
-
-Lisensi semua aset: lihat [LICENSES.md](LICENSES.md).
+Lisensi aset eksternal (Emerald Ruins, Skeleton Warrior): lihat [LICENSES.md](LICENSES.md).
