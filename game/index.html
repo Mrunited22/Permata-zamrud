@@ -125,8 +125,11 @@ function layer(name,factor,y,h){
 function sprite(name,x,y,scale,dir,t,fps){
  const im=IMG[name];if(!im||!im.width)return;
  const n=META[name],f=Math.floor(t/(60/(fps||10)))%n,s=110*scale;
+ // frame skeleton punya ruang transparan 36px di bawah kaki (kaki di y=124 dari 160),
+ // geser gambar turun sebesar itu supaya kaki menempel tanah, bukan melayang
+ const dy=name.startsWith('skel_')?s*36/160:0;
  ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
- ctx.drawImage(im,f*160,0,160,160,-s/2,-s,s,s);ctx.restore();
+ ctx.drawImage(im,f*160,0,160,160,-s/2,-s+dy,s,s);ctx.restore();
 }
 function draw(){
  ctx.save();
