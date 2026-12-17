@@ -1,0 +1,72 @@
+{
+ "skel_idle": {
+  "frames": 8,
+  "fw": 160,
+  "fh": 160
+ },
+ "skel_walk": {
+  "frames": 8,
+  "fw": 160,
+  "fh": 160
+ },
+ "skel_run": {
+  "frames": 8,
+  "fw": 160,
+  "fh": 160
+ },
+ "skel_attack": {
+  "frames": 8,
+  "fw": 160,
+  "fh": 160
+ },
+ "skel_hurt": {
+  "frames": 6,
+  "fw": 160,
+  "fh": 160
+ },
+ "skel_death": {
+  "frames": 8,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_idle": {
+  "frames": 7,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_walk": {
+  "frames": 7,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_run": {
+  "frames": 7,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_jump": {
+  "frames": 6,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_fall": {
+  "frames": 6,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_slide": {
+  "frames": 5,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_shoot": {
+  "frames": 6,
+  "fw": 160,
+  "fh": 160
+ },
+ "hero_grenade": {
+  "frames": 5,
+  "fw": 160,
+  "fh": 160
+ }
+}

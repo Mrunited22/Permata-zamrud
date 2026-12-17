@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Permata Zamrud — Chapter 1: Pinggir Hutan</title>
+<style>
+html,body{margin:0;padding:0;background:#0b1f14;height:100%;overflow:hidden;font-family:system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+canvas{background:#87c5e0;max-width:100vw;max-height:100vh}
+.btn{position:fixed;bottom:18px;width:68px;height:68px;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:26px;display:flex;align-items:center;justify-content:center;border:2px solid rgba(255,255,255,.5);z-index:5}
+.btn:active{background:rgba(255,255,255,.35)}
+#bl{left:16px}#br{left:100px}#bj{right:100px}#bf{right:16px;background:rgba(180,40,20,.45)}
+@media(hover:hover) and (pointer:fine){.btn{display:none}}
+</style></head><body>
+<div id="wrap"><canvas id="c" width="960" height="540"></canvas></div>
+<div class="btn" id="bl">◀</div><div class="btn" id="br">▶</div>
+<div class="btn" id="bj">⬆</div><div class="btn" id="bf">🔥</div>
+<script src="assets.js"></script>
+<script>
+"use strict";
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=960,H=540,GROUND=462,LEVEL=5400;
+const META={hero_idle:7,hero_walk:7,hero_run:7,hero_jump:6,hero_fall:6,hero_slide:5,hero_shoot:6,hero_grenade:5,
+skel_idle:8,skel_walk:8,skel_run:8,skel_attack:8,skel_hurt:6,skel_death:8};
+const IMG={};let loaded=0;const names=[...Object.keys(META),
+'px_sky','px_sun','px_clouds','px_far','px_mid','px_near','px_mist',
+'icon_coin_gold','icon_gem_emerald','icon_heart','icon_gem_ruby',
+'prop_crate','prop_chest_closed','prop_door_open','prop_fern','prop_grass','prop_checkpoint_on'];
+names.forEach(n=>{const i=new Image();i.onload=i.onerror=()=>loaded++;i.src=window.ASSETS[n];IMG[n]=i;});
+
+// ---- suara sederhana ----
+let AC=null;function beep(f,d,type,v){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();
+const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;
+g.gain.setValueAtTime(v||.05,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);
+o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+
+// ---- level ----
+const plats=[{x:520,y:370,w:180},{x:820,y:300,w:160},{x:1250,y:360,w:200},{x:1650,y:290,w:170},
+{x:2050,y:360,w:190},{x:2450,y:300,w:160},{x:2850,y:360,w:200},{x:3250,y:290,w:170},
+{x:3650,y:360,w:190},{x:4050,y:300,w:180}];
+let coins,gems,enemies,bullets,parts,player,score,cam,state,boss,frame=0,shake=0;
+function reset(){
+ coins=[];for(let i=0;i<28;i++)coins.push({x:350+i*165,y:(i%3===0?300:405),got:false});
+ gems=[{x:900,y:250,got:false},{x:2530,y:250,got:false},{x:4130,y:250,got:false}];
+ enemies=[700,1100,1500,1900,2300,2700,3100,3500,3900,4250].map(x=>({x,y:GROUND,vx:0,hp:3,state:'walk',t:Math.random()*60,dead:0,atk:0,scale:1,boss:false}));
+ boss={x:4900,y:GROUND,vx:0,hp:36,state:'idle',t:0,dead:0,atk:0,scale:2.1,boss:true,active:false};
+ bullets=[];parts=[];score=0;cam=0;state='play';
+ player={x:120,y:GROUND,vy:0,dir:1,hp:100,lives:3,onGround:true,fire:0,inv:0,anim:'idle',at:0};
+}
+reset();state='menu';
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();
+ if(state!=='play'&&(e.code==='Enter'||e.code==='Space')){reset();}});
+addEventListener('keyup',e=>keys[e.code]=false);
+function bind(id,code){const el=document.getElementById(id);
+ const on=e=>{e.preventDefault();keys[code]=true;if(state!=='play')reset();};
+ const off=e=>{e.preventDefault();keys[code]=false;};
+ el.addEventListener('touchstart',on,{passive:false});el.addEventListener('touchend',off);
+ el.addEventListener('mousedown',on);el.addEventListener('mouseup',off);}
+bind('bl','ArrowLeft');bind('br','ArrowRight');bind('bj','ArrowUp');bind('bf','KeyX');
+cv.addEventListener('pointerdown',()=>{if(state!=='play')reset();});
+
+function groundAt(x,y){ // y = kaki; kembalikan permukaan tertinggi yang bisa dipijak
+ let g=GROUND;
+ for(const p of plats)if(x>p.x-10&&x<p.x+p.w+10&&y<=p.y+14&&p.y<g)g=p.y;
+ return g;
+}
+function hurt(dmg){if(player.inv>0||state!=='play')return;player.hp-=dmg;player.inv=50;shake=6;beep(140,.18,'sawtooth',.07);
+ if(player.hp<=0){player.lives--;beep(80,.5,'sawtooth',.08);
+  if(player.lives<0){state='lose';}else{player.hp=100;player.x=Math.max(120,cam+120);player.y=GROUND;player.inv=120;}}}
+function burst(x,y,c){for(let i=0;i<14;i++)parts.push({x,y,vx:(Math.random()-.5)*6,vy:-Math.random()*5,life:30,c});}
+
+function update(){
+ frame++;
+ if(state!=='play')return;
+ const L=keys.ArrowLeft||keys.KeyA,R=keys.ArrowRight||keys.KeyD,
+       J=keys.ArrowUp||keys.KeyW||keys.Space,F=keys.KeyX||keys.KeyJ||keys.KeyZ;
+ const spd=4.6;
+ if(L){player.x-=spd;player.dir=-1;} if(R){player.x+=spd;player.dir=1;}
+ player.x=Math.max(30,Math.min(LEVEL-40,player.x));
+ if(J&&player.onGround){player.vy=-14.5;player.onGround=false;beep(520,.09,'square',.03);}
+ player.vy+=0.65;player.y+=player.vy;
+ const g=groundAt(player.x,player.y);
+ if(player.y>=g){player.y=g;player.vy=0;player.onGround=true;}else player.onGround=false;
+ player.anim=!player.onGround?(player.vy<0?'jump':'fall'):(L||R?'run':(F?'shoot':'idle'));
+ player.at++;
+ if(player.fire>0)player.fire--; if(player.inv>0)player.inv--;
+ if(F&&player.fire===0){player.fire=11;beep(900,.05,'square',.035);
+  bullets.push({x:player.x+player.dir*34,y:player.y-62,vx:player.dir*13,life:55});}
+ // peluru
+ for(const b of bullets){b.x+=b.vx;b.life--;
+  const targets=boss.active&&boss.hp>0?[...enemies,boss]:enemies;
+  for(const e of targets){if(e.hp>0&&Math.abs(b.x-e.x)<34*e.scale&&b.y>e.y-105*e.scale&&b.y<e.y){
+   b.life=0;e.hp--;e.state='hurt';e.t=0;burst(b.x,b.y,'#ffe08a');beep(300,.06,'square',.04);
+   if(e.hp<=0){e.dead=1;score+=e.boss?1000:100;burst(e.x,e.y-60,'#b8ffb0');beep(180,.3,'triangle',.07);
+    if(e.boss)setTimeout(()=>{if(state==='play')state='win';},900);}}}}
+ bullets=bullets.filter(b=>b.life>0);
+ // musuh + bos
+ const all=boss.active?[...enemies,boss]:enemies;
+ for(const e of all){
+  if(e.hp<=0){e.dead++;continue;}
+  e.t++;const dx=player.x-e.x,dist=Math.abs(dx);
+  if(e.boss&&!e.active&&player.x>4400){e.active=true;shake=10;beep(90,.6,'sawtooth',.09);}
+  if(e.state==='hurt'&&e.t>14)e.state='walk';
+  if(e.state!=='hurt'){
+   if(dist<70*e.scale){e.state='attack';e.atk++;
+    if(e.atk%42===20&&Math.abs(player.y-e.y)<90)hurt(e.boss?18:10);}
+   else{e.state=e.boss?'run':'walk';e.atk=0;
+    if(dist<560)e.x+=Math.sign(dx)*(e.boss?1.7:1.25);}}
+  e.y=GROUND;
+ }
+ if(!boss.active&&player.x>4400)boss.active=true;
+ // koleksi
+ for(const c of coins)if(!c.got&&Math.abs(c.x-player.x)<42&&Math.abs(c.y-(player.y-55))<58){c.got=true;score+=10;beep(1250,.08,'sine',.05);}
+ for(const c of gems)if(!c.got&&Math.abs(c.x-player.x)<46&&Math.abs(c.y-(player.y-55))<62){c.got=true;score+=250;player.hp=Math.min(100,player.hp+25);beep(1560,.18,'sine',.06);burst(c.x,c.y,'#37e08b');}
+ for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.25;p.life--;}
+ parts=parts.filter(p=>p.life>0);
+ cam=Math.max(0,Math.min(LEVEL-W,player.x-W*0.38));
+ if(shake>0)shake--;
+}
+function layer(name,factor,y,h){
+ const im=IMG[name];if(!im||!im.width)return;
+ const w=im.width*(h/im.height);let off=-(cam*factor%w);
+ for(let x=off-w;x<W+w;x+=w)ctx.drawImage(im,x,y,w,h);
+}
+function sprite(name,x,y,scale,dir,t,fps){
+ const im=IMG[name];if(!im||!im.width)return;
+ const n=META[name],f=Math.floor(t/(60/(fps||10)))%n,s=110*scale;
+ ctx.save();ctx.translate(x,y);ctx.scale(dir,1);
+ ctx.drawImage(im,f*160,0,160,160,-s/2,-s,s,s);ctx.restore();
+}
+function draw(){
+ ctx.save();
+ if(shake)ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+ ctx.drawImage(IMG.px_sky,0,0,W,H);
+ ctx.drawImage(IMG.px_sun,730,18,150,150);
+ layer('px_clouds',.08,26,110);layer('px_far',.22,120,330);layer('px_mid',.45,190,300);layer('px_mist',.6,330,110);
+ // tanah
+ const grd=ctx.createLinearGradient(0,GROUND,0,H);grd.addColorStop(0,'#5d8a3c');grd.addColorStop(.18,'#4a6b32');grd.addColorStop(1,'#2e4423');
+ ctx.fillStyle=grd;ctx.fillRect(0,GROUND,W,H-GROUND);
+ ctx.fillStyle='#7fae4e';ctx.fillRect(0,GROUND,W,7);
+ layer('px_near',.85,GROUND-52,58);
+ // platform batu berlumut
+ for(const p of plats){const x=p.x-cam;if(x+p.w<0||x>W)continue;
+  ctx.fillStyle='#6d7a68';ctx.fillRect(x,p.y,p.w,26);
+  ctx.fillStyle='#54614f';for(let i=0;i<p.w;i+=34)ctx.fillRect(x+i+3,p.y+12,26,10);
+  ctx.fillStyle='#7fae4e';ctx.fillRect(x-3,p.y-6,p.w+6,9);}
+ // dekorasi
+ for(let i=0;i<16;i++){const x=i*360+180-cam;if(x<-90||x>W+90)continue;
+  ctx.drawImage(IMG[i%2?'prop_fern':'prop_grass'],x,GROUND-46,64,46);}
+ ctx.drawImage(IMG.prop_door_open,LEVEL-230-cam,GROUND-150,120,150);
+ ctx.drawImage(IMG.prop_chest_closed,LEVEL-330-cam,GROUND-52,64,52);
+ ctx.drawImage(IMG.prop_crate,430-cam,GROUND-46,52,46);
+ ctx.drawImage(IMG.prop_checkpoint_on,2580-cam,GROUND-64,64,64);
+ // koleksi
+ for(const c of coins){if(c.got)continue;const x=c.x-cam;if(x<-40||x>W+40)continue;
+  const bob=Math.sin(frame/9+c.x)*4;ctx.drawImage(IMG.icon_coin_gold,x-17,c.y-17+bob,34,34);}
+ for(const c of gems){if(c.got)continue;const x=c.x-cam;const bob=Math.sin(frame/8)*5;
+  ctx.drawImage(IMG.icon_gem_emerald,x-24,c.y-24+bob,48,48);}
+ // musuh
+ const all=boss.active?[...enemies,boss]:enemies;
+ for(const e of all){const x=e.x-cam;if(x<-180||x>W+180)continue;
+  if(e.hp<=0){if(e.dead<48)sprite('skel_death',x,e.y,e.scale*1.35,1,e.dead,10);continue;}
+  const dir=player.x<e.x?1:-1; // sprite skeleton menghadap kiri
+  sprite('skel_'+e.state,x,e.y,e.scale*1.35,dir,e.t,e.state==='attack'?12:9);
+  if(e.boss){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(W/2-220,64,440,20);
+   ctx.fillStyle='#c0392b';ctx.fillRect(W/2-216,68,432*Math.max(0,e.hp)/36,12);
+   ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';ctx.textAlign='center';
+   ctx.fillText('☠ PENJAGA GERBANG KUIL ☠',W/2,58);}}
+ // peluru & partikel
+ ctx.fillStyle='#ffd94d';for(const b of bullets)ctx.fillRect(b.x-cam-7,b.y-2,14,4);
+ for(const p of parts){ctx.globalAlpha=p.life/30;ctx.fillStyle=p.c;ctx.fillRect(p.x-cam-3,p.y-3,6,6);}
+ ctx.globalAlpha=1;
+ // pemain
+ if(!(player.inv>0&&Math.floor(frame/4)%2===0))
+  sprite('hero_'+player.anim,player.x-cam,player.y,1.05,player.dir,player.at,12);
+ ctx.restore();
+ // HUD
+ ctx.fillStyle='rgba(0,0,0,.45)';ctx.fillRect(12,12,330,52);
+ ctx.drawImage(IMG.icon_heart,20,20,36,36);
+ ctx.fillStyle='#3a3a3a';ctx.fillRect(64,28,150,16);
+ ctx.fillStyle=player.hp>30?'#37e08b':'#e0483c';ctx.fillRect(64,28,150*Math.max(0,player.hp)/100,16);
+ ctx.fillStyle='#fff';ctx.font='bold 19px system-ui';ctx.textAlign='left';
+ ctx.fillText('❤×'+Math.max(0,player.lives+1)+'  SKOR '+score,222,45);
+ ctx.font='bold 15px system-ui';ctx.fillText('Chapter 1 · Pinggir Hutan',14,86);
+ // progress
+ ctx.fillStyle='rgba(0,0,0,.4)';ctx.fillRect(W-212,16,200,10);
+ ctx.fillStyle='#37e08b';ctx.fillRect(W-212,16,200*player.x/LEVEL,10);
+ if(state!=='play'){
+  ctx.fillStyle='rgba(4,26,16,.72)';ctx.fillRect(0,0,W,H);
+  ctx.textAlign='center';ctx.fillStyle='#ffe9a8';
+  if(state==='menu'){ctx.font='bold 54px system-ui';ctx.fillText('PERMATA ZAMRUD',W/2,180);
+   ctx.font='24px system-ui';ctx.fillStyle='#fff';
+   ctx.fillText('Chapter 1 — Pinggir Hutan',W/2,225);
+   ctx.font='19px system-ui';
+   ctx.fillText('Rebut kembali Permata Zamrud dari penjaga kuil tengkorak!',W/2,275);
+   ctx.fillText('◀ ▶ gerak · ⬆ lompat · 🔥 tembak   (keyboard: panah + X)',W/2,315);
+   ctx.font='bold 26px system-ui';ctx.fillStyle='#37e08b';
+   ctx.fillText('Ketuk layar / tekan Enter untuk mulai',W/2,385);}
+  else if(state==='win'){ctx.font='bold 52px system-ui';ctx.fillText('🏆 GERBANG KUIL TERBUKA!',W/2,215);
+   ctx.font='24px system-ui';ctx.fillStyle='#fff';
+   ctx.fillText('Skor akhir: '+score,W/2,270);
+   ctx.fillText('Chapter 2 — Dalam Kuil menyusul…',W/2,312);
+   ctx.font='bold 24px system-ui';ctx.fillStyle='#37e08b';ctx.fillText('Ketuk untuk main lagi',W/2,380);}
+  else{ctx.font='bold 52px system-ui';ctx.fillStyle='#ff8a7a';ctx.fillText('💀 KAMU TUMBANG',W/2,215);
+   ctx.font='24px system-ui';ctx.fillStyle='#fff';ctx.fillText('Skor: '+score,W/2,272);
+   ctx.font='bold 24px system-ui';ctx.fillStyle='#37e08b';ctx.fillText('Ketuk untuk coba lagi',W/2,380);}
+ }
+ if(loaded<names.length){ctx.fillStyle='#0b1f14';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle='#fff';ctx.font='bold 26px system-ui';ctx.textAlign='center';
+  ctx.fillText('Memuat… '+loaded+'/'+names.length,W/2,H/2);}
+}
+function loop(){update();draw();requestAnimationFrame(loop);}
+loop();
+</script></body></html>
